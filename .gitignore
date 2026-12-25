@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.idea/
+
+# Question sets stay private: they are imported and exported as JSON
+fragensets/
+teamquiz-*.json
