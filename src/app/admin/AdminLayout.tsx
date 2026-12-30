@@ -21,6 +21,7 @@ export default function AdminLayout() {
         <Link to="/" className="btn"><IconBack /> Zum Spiel</Link>
         <nav>
           <NavLink to="/verwaltung" end>Fragen</NavLink>
+          <NavLink to="/verwaltung/wahrheit">Wahrheit</NavLink>
           <NavLink to="/verwaltung/quiz">Quiz &amp; PIN</NavLink>
           <NavLink to="/verwaltung/daten">Daten</NavLink>
         </nav>

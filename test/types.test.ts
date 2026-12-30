@@ -32,8 +32,8 @@ test('the help joker never removes a right answer and never solves completely', 
     if (help?.kind === 'remove' && question.type === 'choice') {
       assert.ok(help.answers.every((i) => !question.answers[i].correct), question.id);
     }
-    if (help?.kind === 'place') {
-      assert.ok(!isAnswered(question, { kind: 'board', placement: help.placement }), question.id);
+    if (help?.kind === 'fill') {
+      assert.ok(!isAnswered(question, help.answer), question.id);
     }
   }
 });

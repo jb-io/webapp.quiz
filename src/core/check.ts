@@ -1,5 +1,7 @@
 /** Checks answers — the only place that decides what is correct. */
 import { boardHits, boardOf, isBoardComplete, isBoardQuestion, solvedPlacement } from './board.ts';
+import { hitMarks, spotsOf } from './scenes.ts';
+import { wordsOf } from './wordsearch.ts';
 import type { Answer, Question } from './types.ts';
 
 export interface Verdict {
@@ -27,6 +29,8 @@ export function emptyAnswer(question: Question): Answer {
     case 'truefalse': return { kind: 'bool', value: null };
     case 'math': return { kind: 'text', value: '' };
     case 'estimate': return { kind: 'number', value: null };
+    case 'spot': return { kind: 'marks', marks: [] };
+    case 'wordsearch': return { kind: 'found', words: [] };
     default: return { kind: 'board', placement: {} };
   }
 }
@@ -39,7 +43,22 @@ export function isAnswered(question: Question, answer: Answer): boolean {
     case 'text': return parseNumber(answer.value) !== null;
     case 'number': return answer.value !== null;
     case 'board': return isBoardQuestion(question) && isBoardComplete(boardOf(question), answer.placement);
+    case 'marks': return question.type === 'spot' && answer.marks.length === question.count;
+    case 'found': return question.type === 'wordsearch' && wordsOf(question).every((w) => answer.words.includes(w));
   }
+}
+
+/** Solved the moment the last piece fits: these types need no "Prüfen". */
+export function confirmsItself(question: Question): boolean {
+  return question.type === 'puzzle' || question.type === 'wordsearch';
+}
+
+/** What stays on screen after a miss. */
+export function answerAfterMiss(question: Question, answer: Answer): Answer {
+  if (question.type === 'math' || (question.type === 'choice' && !question.multiple)) return emptyAnswer(question);
+  // Otherwise nobody could tell which of many marks was wrong.
+  if (question.type === 'spot' && answer.kind === 'marks') return { kind: 'marks', marks: hitMarks(question, answer.marks) };
+  return answer;
 }
 
 export function checkAnswer(question: Question, answer: Answer): Verdict {
@@ -67,6 +86,13 @@ export function checkAnswer(question: Question, answer: Answer): Verdict {
     const correct = hits === total && isBoardComplete(board, answer.placement);
     return { correct, hint: correct ? '' : `${hits} von ${total} sind schon richtig.` };
   }
+  if (question.type === 'spot' && answer.kind === 'marks') {
+    const hits = hitMarks(question, answer.marks).length;
+    return { correct: hits === question.count, hint: hits === question.count ? '' : `${hits} von ${question.count} stimmen schon.` };
+  }
+  if (question.type === 'wordsearch' && answer.kind === 'found') {
+    return { correct: isAnswered(question, answer), hint: '' };
+  }
   return { correct: false, hint: '' };
 }
 
@@ -83,6 +109,8 @@ export function solutionOf(question: Question): Answer {
     case 'truefalse': return { kind: 'bool', value: question.correct };
     case 'math': return { kind: 'text', value: question.answer };
     case 'estimate': return { kind: 'number', value: question.answer };
+    case 'spot': return { kind: 'marks', marks: spotsOf(question).map(({ x, y }) => ({ x, y })) };
+    case 'wordsearch': return { kind: 'found', words: wordsOf(question) };
     default: return { kind: 'board', placement: solvedPlacement(boardOf(question)) };
   }
 }

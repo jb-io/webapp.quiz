@@ -4,6 +4,8 @@
  * identical pieces of plain sky would be impossible to tell apart.
  */
 
+import { drawScene } from '../../core/scenes.ts';
+
 const svg = (body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 400 400">${body}</svg>`;
 
@@ -104,6 +106,9 @@ const winter = svg(`
   <g transform="translate(300 344)"><path fill="none" stroke="#d0394f" stroke-width="7" stroke-linecap="round" d="M-46 26h88q16 0 14-18"/><path stroke="#d0394f" stroke-width="5" d="M-30 26V8M24 26V8"/><path fill="#a86f3d" d="M-42 0h80v10h-80z"/><path fill="#45b36b" d="M-30-26h28V0h-28z"/><path fill="#2f7fd6" d="M4-18h26V0H4z"/><path stroke="#ffd23f" stroke-width="5" d="M-16-26V0M17-18V0M-30-13h28"/></g>
   <g fill="#fff"><circle cx="150" cy="110" r="5"/><circle cx="210" cy="116" r="4"/><circle cx="120" cy="176" r="5"/><circle cx="290" cy="126" r="5"/><circle cx="20" cy="96" r="4"/><circle cx="180" cy="190" r="4"/><circle cx="376" cy="30" r="5"/></g>
   <path fill="none" stroke="#c4d5ec" stroke-width="5" stroke-linecap="round" d="M14 330q24 10 44 2M20 376q30 8 60-2M200 384q30-10 60 0M360 296q18-6 36 2"/>`);
+
+/** The original (`count` 0) or the picture with that many differences. */
+export const sceneUrl = (scene: string, count: number) => toUrl(drawScene(scene, count));
 
 export interface Motif { id: string; name: string; url: string; }
 

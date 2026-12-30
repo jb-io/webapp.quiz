@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { TEAMS, failsOf, scoresOf, winnerOf } from '../../core/game.ts';
+import { failsOf, scoresOf, teamsIn, winnerOf } from '../../core/game.ts';
 import { badgesFor, levelOf } from '../../core/rewards.ts';
 import type { Game } from '../../core/types.ts';
 import Confetti from '../components/Confetti.tsx';
@@ -13,17 +13,17 @@ export default function ResultView({ game }: { game: Game }) {
   const navigate = useNavigate();
   const scores = scoresOf(game);
   const winner = winnerOf(game);
-  const best = Math.max(scores.boys, scores.girls, 1);
+  const best = Math.max(...Object.values(scores), 1);
 
   useEffect(() => { play('fanfare', game.settings.sound); }, [game]);
 
   return (
     <main className="finale" data-team={winner ?? undefined}>
       <Confetti count={90} />
-      <h1>{winner ? `${doc.teams[winner]} gewinnen!` : 'Unentschieden!'}</h1>
+      <h1>{winner ? `Sieg für ${doc.teams[winner]}!` : 'Unentschieden!'}</h1>
 
       <div className="podium">
-        {TEAMS.map((team) => {
+        {teamsIn(game).map((team) => {
           const turns = game.turns.filter((t) => t.team === team);
           const clean = turns.filter((t) => t.outcome === 'solved' && t.fails === 0).length;
           const before = levelOf(previousProgress[team].xp);

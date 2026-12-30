@@ -3,18 +3,29 @@
  * (Architecture.md, A5).
  */
 import { QUESTION_TYPES } from './labels.ts';
+import { SCENES } from './scenes.ts';
 import type {
-  ChoiceAnswer, GameSettings, Lock, Question, QuestionType, QuizDoc, TeamId,
+  ChoiceAnswer, GameSettings, Lock, Question, QuestionType, QuizDoc, TeamId, Trio,
 } from './types.ts';
 
-export const SCHEMA_VERSION = 1;
+/** What changed with each version: Architecture.md, section 5. */
+export const SCHEMA_VERSION = 3;
 
 export const DEFAULT_SETTINGS: GameSettings = {
   perTeam: 10, seconds: 0, maxTries: 0, sound: true,
 };
 
-/** Level of the teams, the default for new questions. */
-export const TEAM_GRADE: Record<TeamId, number> = { boys: 6, girls: 2 };
+/** From easy to hard; also the order on the screen. */
+export const TEAMS: TeamId[] = ['orange', 'teal', 'purple'];
+
+/** Level of the teams, the default for new questions. Purple is for 15-year-olds. */
+export const TEAM_GRADE: Record<TeamId, number> = { orange: 2, teal: 6, purple: 9 };
+
+const TEAM_NAME: Record<TeamId, string> = { orange: 'Team Orange', teal: 'Team Türkis', purple: 'Team Lila' };
+
+/** Up to version 2 there were two teams with other ids and names. */
+export const OLD_TEAM: Partial<Record<TeamId, string>> = { orange: 'girls', teal: 'boys' };
+const OLD_NAMES = ['Jungs', 'Mädchen'];
 
 export const PUZZLE_SIZES = [2, 3, 4, 5];
 
@@ -30,18 +41,24 @@ export function emptyDoc(): QuizDoc {
 }
 
 /**
- * Adds a question set to an existing quiz. Same id means same question: it is
- * replaced, so importing a corrected set twice creates no duplicates. Names,
- * settings and PIN of the quiz stay untouched.
+ * Adds a set to an existing quiz. Same id means same entry: it is replaced, so
+ * importing a corrected set twice creates no duplicates. Names, settings and
+ * PIN of the quiz stay untouched.
  */
-export function mergeQuestions(doc: QuizDoc, incoming: Question[]): QuizDoc {
-  const byId = new Map(doc.questions.map((q) => [q.id, q]));
-  for (const question of incoming) byId.set(question.id, question);
-  return { ...doc, questions: [...byId.values()] };
+export function mergeDoc(doc: QuizDoc, incoming: QuizDoc): QuizDoc {
+  return { ...doc, questions: mergeById(doc.questions, incoming.questions), trios: mergeById(doc.trios, incoming.trios) };
+}
+
+function mergeById<T extends { id: string }>(old: T[], incoming: T[]): T[] {
+  return [...new Map([...old, ...incoming].map((entry) => [entry.id, entry])).values()];
+}
+
+export function createTrio(): Trio {
+  return { id: createId(), topic: '', truth: '', lies: ['', ''], explanation: '' };
 }
 
 /** An empty question of the given type, ready for the editor. */
-export function createQuestion(type: QuestionType, team: TeamId = 'boys', grade = TEAM_GRADE[team]): Question {
+export function createQuestion(type: QuestionType, team: TeamId = 'orange', grade = TEAM_GRADE[team]): Question {
   const base = {
     id: createId(), team, grade, subject: '', prompt: '', explanation: '', image: '', active: true,
   };
@@ -57,6 +74,8 @@ export function createQuestion(type: QuestionType, team: TeamId = 'boys', grade 
     case 'cloze': return { ...base, type, prompt: 'Setze die fehlenden Wörter ein.', text: '', extras: [] };
     case 'word': return { ...base, type, word: '' };
     case 'puzzle': return { ...base, type, prompt: 'Setze das Bild zusammen!', picture: 'rocket', size: grade <= 4 ? 3 : 4 };
+    case 'spot': return { ...base, type, prompt: 'Finde die Unterschiede!', scene: SCENES[0].id, count: 5 };
+    case 'wordsearch': return { ...base, type, prompt: 'Finde alle versteckten Wörter!', words: ['', '', '', ''], hard: grade > 4 };
   }
 }
 
@@ -67,24 +86,47 @@ export function duplicateQuestion(question: Question): Question {
 /** Throws with a German message if the input is not a quiz document. */
 export function normalizeDoc(input: unknown): QuizDoc {
   if (!isRaw(input)) throw new Error('Das ist kein gültiges Quiz.');
-  if (!Array.isArray(input.questions)) throw new Error('Das Quiz enthält keine Fragenliste (questions).');
+  if (!Array.isArray(input.questions) && !Array.isArray(input.trios)) throw new Error('Das Quiz enthält keine Fragenliste (questions).');
   if (typeof input.version === 'number' && input.version > SCHEMA_VERSION) {
     throw new Error('Das Quiz stammt aus einer neueren Fassung der App.');
   }
-  const teams = isRaw(input.teams) ? input.teams : {};
-  const seen = new Set<string>();
+  const unique = uniqueIds();
   return {
     version: SCHEMA_VERSION,
     title: text(input.title) || 'Das große Team-Quiz',
-    teams: { boys: text(teams.boys) || 'Jungs', girls: text(teams.girls) || 'Mädchen' },
+    teams: normalizeTeams(input.teams),
     settings: normalizeSettings(input.settings),
-    questions: input.questions.map((raw, i) => {
-      const question = normalizeQuestion(raw, i);
-      if (seen.has(question.id)) question.id = createId();
-      seen.add(question.id);
-      return question;
-    }),
+    questions: list(input.questions).map((raw, i) => unique(normalizeQuestion(raw, i))),
+    trios: list(input.trios).filter(isRaw).map((raw) => unique(normalizeTrio(raw))),
     lock: normalizeLock(input.lock),
+  };
+}
+
+/** Names somebody chose survive the move from version 2, the old defaults do not. */
+function normalizeTeams(input: unknown): Record<TeamId, string> {
+  const raw = isRaw(input) ? input : {};
+  const names = { ...TEAM_NAME };
+  for (const team of TEAMS) {
+    const old = text(raw[OLD_TEAM[team] ?? '']);
+    names[team] = text(raw[team]) || (OLD_NAMES.includes(old) ? '' : old) || names[team];
+  }
+  return names;
+}
+
+function uniqueIds() {
+  const seen = new Set<string>();
+  return <T extends { id: string }>(entry: T): T => {
+    if (seen.has(entry.id)) entry.id = createId();
+    seen.add(entry.id);
+    return entry;
+  };
+}
+
+function normalizeTrio(raw: Raw): Trio {
+  const lies = list(raw.lies).map(text);
+  return {
+    id: text(raw.id) || createId(), topic: text(raw.topic), truth: text(raw.truth),
+    lies: [lies[0] ?? '', lies[1] ?? ''], explanation: text(raw.explanation),
   };
 }
 
@@ -108,7 +150,7 @@ function normalizeQuestion(input: unknown, index: number): Question {
   const type = input.type as QuestionType;
   if (!QUESTION_TYPES.includes(type)) throw new Error(`Frage ${index + 1} hat einen unbekannten Typ: ${String(input.type)}`);
 
-  const team: TeamId = input.team === 'girls' ? 'girls' : 'boys';
+  const team = TEAMS.find((t) => input.team === t || input.team === OLD_TEAM[t]) ?? TEAMS[0];
   const base = {
     id: text(input.id) || createId(),
     team,
@@ -150,6 +192,11 @@ function normalizeQuestion(input: unknown, index: number): Question {
         picture: /^[a-z]+$/.test(picture) ? picture : imageOf(picture),
       };
     }
+    case 'spot': {
+      const scene = SCENES.find((s) => s.id === text(input.scene)) ?? SCENES[0];
+      return { ...base, type, scene: scene.id, count: Math.min(scene.spots.length, Math.max(1, Math.round(number(input.count, 5)))) };
+    }
+    case 'wordsearch': return { ...base, type, words: list(input.words).map(text), hard: input.hard === true };
   }
 }
 

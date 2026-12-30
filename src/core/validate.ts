@@ -1,7 +1,7 @@
 /** Is a question complete enough to be played? Messages are shown in the editor. */
 import { gapWords } from './board.ts';
 import { parseNumber } from './check.ts';
-import type { Question } from './types.ts';
+import type { Question, Trio } from './types.ts';
 
 export function problemsOf(question: Question): string[] {
   const problems: string[] = [];
@@ -63,10 +63,25 @@ export function problemsOf(question: Question): string[] {
     case 'puzzle':
       need(question.picture !== '', 'Es ist kein Bild gewählt.');
       break;
+    case 'wordsearch': {
+      const words = question.words.map((w) => w.trim().toLocaleUpperCase('de'));
+      need(words.length >= 2 && words.length <= 10, 'Zwei bis zehn Wörter angeben.');
+      need(words.every((w) => /^\p{L}{3,12}$/u.test(w)), 'Jedes Wort braucht 3 bis 12 Buchstaben, ohne Leerzeichen.');
+      need(!words.some((w, i) => words.some((other, j) => i !== j && other.includes(w))), 'Ein Wort steckt in einem anderen.');
+      break;
+    }
+    // Scene and count are repaired on reading, so nothing can be missing.
+    case 'spot':
     case 'truefalse':
       break;
   }
   return problems;
+}
+
+export function trioProblems(trio: Trio): string[] {
+  const texts = [trio.truth, ...trio.lies].map((t) => t.trim());
+  if (texts.some((t) => t === '')) return ['Es fehlt ein Satz.'];
+  return new Set(texts).size === texts.length ? [] : ['Zwei Sätze sind gleich.'];
 }
 
 export function isPlayable(question: Question): boolean {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-import { TEAMS } from '../../core/game.ts';
+import { TEAMS } from '../../core/model.ts';
 import { BADGES } from '../../core/rewards.ts';
 import { IconBack } from '../components/Icons.tsx';
 import { useStore } from '../state/StateProvider.tsx';

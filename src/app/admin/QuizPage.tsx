@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { TEAMS, playableFor } from '../../core/game.ts';
+import { playableFor, roundsFor, teamsWith } from '../../core/game.ts';
+import { TEAMS } from '../../core/model.ts';
 import { createLock, isValidPin } from '../../core/pin.ts';
+import type { TeamId } from '../../core/types.ts';
 import { problemsOf } from '../../core/validate.ts';
 import { IconLock, IconUnlock } from '../components/Icons.tsx';
 import { useStore } from '../state/StateProvider.tsx';
+
+const COLOR: Record<TeamId, string> = { orange: 'Orange', teal: 'Türkis', purple: 'Lila' };
 
 export default function QuizPage() {
   const { doc, update } = useStore();
@@ -29,7 +33,7 @@ export default function QuizPage() {
         <label>Titel<input value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="fields">
           {TEAMS.map((t) => (
-            <label key={t}>{t === 'boys' ? 'Blaues Team' : 'Pinkes Team'}
+            <label key={t}>{COLOR[t]}
               <input value={teams[t]} maxLength={16} onChange={(e) => setTeams({ ...teams, [t]: e.target.value })} />
             </label>
           ))}
@@ -47,7 +51,9 @@ function LockPanel() {
   const [repeat, setRepeat] = useState('');
   const [note, setNote] = useState('');
   const unfinished = doc.questions.filter((q) => problemsOf(q).length > 0).length;
-  const [boys, girls] = TEAMS.map((t) => playableFor(doc.questions, t).length);
+  const teams = teamsWith(doc.questions);
+  const counts = teams.map((t) => playableFor(doc.questions, t).length);
+  const rounds = roundsFor(doc.questions, { ...doc.settings, perTeam: 0 });
   const mismatch = repeat.length >= pin.length && repeat !== pin;
 
   const lock = (event: FormEvent) => {
@@ -72,7 +78,7 @@ function LockPanel() {
           : 'Wenn alle Fragen stehen, sperrst du die Verwaltung mit einer PIN. Spielen geht weiterhin ohne.'}
       </p>
       {unfinished > 0 && <p className="bad">{unfinished === 1 ? 'Eine Frage ist' : `${unfinished} Fragen sind`} unvollständig und wird nicht gespielt.</p>}
-      {boys !== girls && <p className="bad">Die Teams haben unterschiedlich viele Fragen ({boys} und {girls}). Gespielt werden höchstens {Math.min(boys, girls)} pro Team.</p>}
+      {counts.some((n) => n !== rounds) && <p className="bad">Die Teams haben unterschiedlich viele Fragen ({counts.join(', ')}). Gespielt werden höchstens {rounds} pro Team.</p>}
       <div className="fields">
         <label>{doc.lock ? 'Neue PIN' : 'PIN'} (4 bis 8 Ziffern)
           <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />

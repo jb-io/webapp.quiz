@@ -1,18 +1,29 @@
 # Team-Quiz
 
-Ein Quiz für zwei Teams, zum Zeitvertreib auf dem Sofa oder für die Feier: Jungs gegen Mädchen,
-abwechselnd, an einem Tablet oder PC. Mit Drag & Drop, Puzzles, Jokern, Serien, Leveln und Abzeichen.
+Ein Quiz für zwei oder drei Teams, zum Zeitvertreib auf dem Sofa oder für die Feier: abwechselnd,
+an einem Tablet oder PC. Mit Drag & Drop, Puzzles, Fehlerbildern, Jokern, Serien, Leveln und Abzeichen.
+Dazu ein kurzes Spiel für alle zusammen: „Zwei Lügen, eine Wahrheit“.
 
-![Startseite mit beiden Teams](docs/bilder/01-start.png)
+![Startseite mit drei Teams](docs/bilder/01-start.png)
 
 ## So wird gespielt
 
-Die Teams wechseln sich ab. Pro Runde bekommen beide denselben Fragetyp, jedes Team auf seinem Niveau.
+Die Teams sind nur Farben, wer wohin kommt, entscheidet ihr. Jede Farbe steht für eine Schwierigkeit:
+
+| Team | Fragen etwa für | `team` im Fragenset |
+|---|---|---|
+| Orange | 2. Klasse | `orange` |
+| Türkis | 6. Klasse | `teal` |
+| Lila | 9. Klasse, um die 15 Jahre | `purple` |
+
+Die Teams wechseln sich ab. Pro Runde bekommen alle denselben Fragetyp, jedes Team auf seinem Niveau.
+Hat ein Team keine Fragen, spielen die anderen zwei. Die Namen lassen sich in der Verwaltung ändern.
+
 
 - **Wiederholen erlaubt:** Eine falsche Antwort zählt als Fehlversuch und kostet Punkte: 100, 60, 30, dann 10.
   Auf Wunsch gibt es nur 1, 2 oder 3 Versuche.
 - **Serie:** Wer Fragen hintereinander beim ersten Versuch löst, bekommt bis zu 50 Bonuspunkte.
-- **Goldfrage:** Jede fünfte Runde zählt für beide Teams doppelt.
+- **Goldfrage:** Jede fünfte Runde zählt für alle Teams doppelt.
 - **Joker:** Jedes Team hat je einmal „doppelte Punkte“ und „Hilfe“.
 - **Level und Abzeichen** bleiben über die Spiele hinweg erhalten.
 - **Vorlesen:** Der Lautsprecher liest die Frage vor, sofern das Gerät eine deutsche Stimme hat.
@@ -23,10 +34,21 @@ Ein unterbrochenes Spiel lässt sich auf der Startseite fortsetzen.
 |---|---|
 | ![Zuordnen](docs/bilder/02-zuordnen.png) | ![Puzzle](docs/bilder/03-puzzle.png) |
 
+| Fehlerbild | Suchsel |
+|---|---|
+| ![Fehlerbild](docs/bilder/08-fehlerbild.png) | ![Suchsel](docs/bilder/09-suchsel.png) |
+
 Statt zu ziehen kann man auch tippen: erst das Teil, dann das Ziel.
 
 **Fragetypen:** Auswahl (eine oder mehrere Antworten), Stimmt das?, Rechnen, Schätzen, Zuordnen, Einsortieren,
-Reihenfolge, Lückentext, Buchstabensalat, Puzzle (sechs eingebaute oder eigene Bilder).
+Reihenfolge, Lückentext, Buchstabensalat, Puzzle (sechs eingebaute oder eigene Bilder), Fehlerbild (sechs eingebaute Bilder), Suchsel.
+
+## Zwei Lügen, eine Wahrheit
+
+Drei ähnliche Sätze, nur einer stimmt. Alle raten gemeinsam, bis zu zehn Runden lang. Sofort durchschaut bringt
+100 Punkte, nach einer geglaubten Lüge noch 40. Der Rekord bleibt gespeichert.
+
+![Zwei Lügen, eine Wahrheit](docs/bilder/10-wahrheit.png)
 
 ## Fragensets
 
@@ -36,15 +58,21 @@ hinzufügen oder die alten ersetzen.
 
 Der Ordner `fragensets/` ist für eigene Sets gedacht und wird von Git ignoriert. `npm run check:set` prüft alle Sets darin.
 
-Kleinstes Beispiel (alle Felder: `src/core/types.ts`):
+`trios` sind die Runden von „Zwei Lügen, eine Wahrheit“ und dürfen fehlen. Kleinstes Beispiel (alle Felder: `src/core/types.ts`):
 
 ```json
 {
   "questions": [
     {
-      "id": "farben-1", "team": "girls", "grade": 2, "type": "choice", "subject": "Farben",
+      "id": "farben-1", "team": "orange", "grade": 2, "type": "choice", "subject": "Farben",
       "prompt": "Welche Farbe entsteht aus Blau und Gelb?",
       "answers": [{ "text": "Grün", "correct": true }, { "text": "Rot" }, { "text": "Lila" }]
+    }
+  ],
+  "trios": [
+    {
+      "id": "zeit-1", "topic": "Zeit", "truth": "Eine Stunde hat 60 Minuten.",
+      "lies": ["Eine Stunde hat 100 Minuten.", "Eine Stunde hat 24 Minuten."]
     }
   ]
 }

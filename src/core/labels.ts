@@ -12,6 +12,8 @@ export const TYPE_LABELS: Record<QuestionType, string> = {
   cloze: 'Lückentext',
   word: 'Buchstabensalat',
   puzzle: 'Puzzle',
+  spot: 'Fehlerbild',
+  wordsearch: 'Suchsel',
 };
 
 export const TYPE_HINTS: Record<QuestionType, string> = {
@@ -25,6 +27,8 @@ export const TYPE_HINTS: Record<QuestionType, string> = {
   cloze: 'Wörter in einen Text ziehen',
   word: 'Buchstaben zum Lösungswort ordnen',
   puzzle: 'Ein Bild aus Teilen zusammensetzen',
+  spot: 'Unterschiede zwischen zwei Bildern finden',
+  wordsearch: 'Versteckte Wörter im Buchstabengitter finden',
 };
 
 export const QUESTION_TYPES = Object.keys(TYPE_LABELS) as QuestionType[];

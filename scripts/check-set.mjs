@@ -6,10 +6,10 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 
-import { TEAMS } from '../src/core/game.ts';
 import { TYPE_LABELS } from '../src/core/labels.ts';
+import { TEAMS } from '../src/core/model.ts';
 import { importJson } from '../src/core/storage.ts';
-import { problemsOf } from '../src/core/validate.ts';
+import { problemsOf, trioProblems } from '../src/core/validate.ts';
 
 const files = process.argv.length > 2
   ? process.argv.slice(2)
@@ -17,9 +17,10 @@ const files = process.argv.length > 2
 
 for (const file of files) {
   try {
-    const { questions, teams } = importJson(readFileSync(file, 'utf8'));
+    const { questions, trios, teams } = importJson(readFileSync(file, 'utf8'));
     const faulty = questions.flatMap((q) => problemsOf(q).map((p) => `  ✗ ${q.id}: ${p}`));
-    console.log(`${faulty.length ? '✗' : '✓'} ${file}: ${questions.length} Fragen`);
+    faulty.push(...trios.flatMap((t) => trioProblems(t).map((p) => `  ✗ ${t.id}: ${p}`)));
+    console.log(`${faulty.length ? '✗' : '✓'} ${file}: ${questions.length} Fragen, ${trios.length} Wahrheitsrunden`);
     for (const team of TEAMS) {
       const mine = questions.filter((q) => q.team === team);
       const mix = Object.entries(TYPE_LABELS).map(([type, label]) => [label, mine.filter((q) => q.type === type).length]).filter(([, n]) => n);

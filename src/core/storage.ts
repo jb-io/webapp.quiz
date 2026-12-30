@@ -4,11 +4,13 @@
  */
 import { normalizeDoc } from './model.ts';
 import { normalizeProgress } from './rewards.ts';
-import type { Game, Progress, QuizDoc } from './types.ts';
+import { normalizeTruth } from './truth.ts';
+import type { Game, Progress, QuizDoc, TruthState } from './types.ts';
 
 export const DOC_KEY = 'teamquiz-doc';
 export const GAME_KEY = 'teamquiz-game';
 export const PROGRESS_KEY = 'teamquiz-progress';
+export const TRUTH_KEY = 'teamquiz-truth';
 
 /** null: nothing stored yet, or unreadable — the caller starts with an empty quiz. */
 export function loadDoc(): QuizDoc | null {
@@ -41,6 +43,14 @@ export function saveProgress(progress: Progress): void {
 export function saveGame(game: Game | null): void {
   if (game) write(GAME_KEY, game);
   else globalThis.localStorage?.removeItem(GAME_KEY);
+}
+
+export function loadTruth(doc: QuizDoc): TruthState {
+  return normalizeTruth(read(TRUTH_KEY), doc.trios);
+}
+
+export function saveTruth(state: TruthState): void {
+  write(TRUTH_KEY, state);
 }
 
 export function exportJson(doc: QuizDoc): string {

@@ -1,7 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
 
-import { TEAMS, playableFor, roundsFor } from '../../core/game.ts';
+import { playableFor, roundsFor, teamsWith } from '../../core/game.ts';
+import { TEAMS } from '../../core/model.ts';
 import { BADGES, levelOf } from '../../core/rewards.ts';
+import { isRunOver, playableTrios } from '../../core/truth.ts';
 import type { GameSettings, TeamId } from '../../core/types.ts';
 import ImportButton from '../components/ImportButton.tsx';
 import FullscreenButton from '../components/FullscreenButton.tsx';
@@ -10,17 +12,24 @@ import Segments from '../components/Segments.tsx';
 import { useStore } from '../state/StateProvider.tsx';
 
 export default function StartPage() {
-  const { doc, game, update, startGame } = useStore();
+  const { doc, game, update, startGame, truth, startTruth } = useStore();
   const navigate = useNavigate();
   const { settings } = doc;
   const rounds = roundsFor(doc.questions, settings);
   const available = roundsFor(doc.questions, { ...settings, perTeam: 0 });
+  const playing = teamsWith(doc.questions);
   const set = (patch: Partial<GameSettings>) => update((draft) => { Object.assign(draft.settings, patch); });
 
   const start = () => {
     if (game && !confirm('Es läuft noch ein Spiel. Trotzdem neu anfangen?')) return;
     startGame();
     navigate('/spiel');
+  };
+
+  const trios = playableTrios(doc.trios).length;
+  const together = () => {
+    if (!truth.run || isRunOver(truth.run)) startTruth();
+    navigate('/wahrheit');
   };
 
   return (
@@ -34,7 +43,7 @@ export default function StartPage() {
       </header>
 
       <div className="court">
-        {TEAMS.map((team) => <TeamHalf key={team} team={team} />)}
+        {(playing.length > 0 ? playing : TEAMS).map((team) => <TeamField key={team} team={team} />)}
         <div className="kickoff">
           <button type="button" onClick={start} disabled={rounds === 0}>
             <strong>Los!</strong>
@@ -43,10 +52,17 @@ export default function StartPage() {
         </div>
       </div>
 
+      {trios > 0 && (
+        <button type="button" className="together" onClick={together}>
+          <strong>Zwei Lügen, eine Wahrheit</strong>
+          <span>Alle zusammen{truth.best > 0 && `, Rekord ${truth.best} Punkte`}</span>
+        </button>
+      )}
+
       {available === 0 ? (
         <section className="setup first-steps">
           <p>
-            <strong>Noch keine Fragen für beide Teams.</strong> Lies ein Fragenset ein (JSON-Datei)
+            <strong>Noch keine Fragen für mindestens zwei Teams.</strong> Lies ein Fragenset ein (JSON-Datei)
             oder lege in der Verwaltung eigene Fragen an.
           </p>
           {/* A finalised quiz only takes new questions behind the PIN. */}
@@ -82,15 +98,15 @@ export default function StartPage() {
   );
 }
 
-function TeamHalf({ team }: { team: TeamId }) {
+function TeamField({ team }: { team: TeamId }) {
   const { doc, progress } = useStore();
   const { xp, wins, badges } = progress[team];
   const level = levelOf(xp);
   const grades = [...new Set(playableFor(doc.questions, team).map((q) => q.grade))].sort((a, b) => a - b);
   return (
-    <section className="half" data-team={team}>
+    <section className="field" data-team={team}>
       <h2>{doc.teams[team]}</h2>
-      {grades.length > 0 && <p className="half-grade">Klasse {grades.join(', ')}</p>}
+      {grades.length > 0 && <p className="field-grade">Klasse {grades.join(', ')}</p>}
       <div className="level">
         <p><strong>Level {level.level}</strong> {level.title}</p>
         <div className="xp" role="img" aria-label={`Noch ${level.missing} Punkte bis Level ${level.level + 1}`}>

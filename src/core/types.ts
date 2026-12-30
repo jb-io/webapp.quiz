@@ -2,7 +2,8 @@
  * Domain types — the single source of truth, look here first.
  */
 
-export type TeamId = 'boys' | 'girls';
+/** Teams are only colors: who belongs to which one is decided by the people playing. */
+export type TeamId = 'orange' | 'teal' | 'purple';
 
 interface QuestionBase {
   id: string;
@@ -90,9 +91,25 @@ export interface PuzzleQuestion extends QuestionBase {
   size: number;
 }
 
+export interface SpotQuestion extends QuestionBase {
+  type: 'spot';
+  /** Id of a built-in picture pair, see scenes.ts. */
+  scene: string;
+  /** How many differences there are to find. */
+  count: number;
+}
+
+export interface WordsearchQuestion extends QuestionBase {
+  type: 'wordsearch';
+  words: string[];
+  /** Also diagonal and backwards, and only the first letters are given away. */
+  hard: boolean;
+}
+
 export type Question =
   | ChoiceQuestion | TrueFalseQuestion | MathQuestion | EstimateQuestion
-  | MatchQuestion | SortQuestion | OrderQuestion | ClozeQuestion | WordQuestion | PuzzleQuestion;
+  | MatchQuestion | SortQuestion | OrderQuestion | ClozeQuestion | WordQuestion | PuzzleQuestion
+  | SpotQuestion | WordsearchQuestion;
 
 export type QuestionType = Question['type'];
 
@@ -103,12 +120,17 @@ export type BoardQuestion =
 /** itemId -> zoneId; items that are not listed still lie in the pool. */
 export type Placement = Record<string, string>;
 
+/** Position in a picture, in the units of its viewBox. */
+export interface Point { x: number; y: number; }
+
 export type Answer =
   | { kind: 'choice'; picked: number[] }
   | { kind: 'bool'; value: boolean | null }
   | { kind: 'text'; value: string }
   | { kind: 'number'; value: number | null }
-  | { kind: 'board'; placement: Placement };
+  | { kind: 'board'; placement: Placement }
+  | { kind: 'marks'; marks: Point[] }
+  | { kind: 'found'; words: string[] };
 
 export interface GameSettings {
   /** Questions per team, 0 = all. */
@@ -129,9 +151,33 @@ export interface QuizDoc {
   teams: Record<TeamId, string>;
   settings: GameSettings;
   questions: Question[];
+  /** Rounds of the joint game "Zwei Lügen, eine Wahrheit" (truth.ts). */
+  trios: Trio[];
   /** Set as soon as the quiz is finalised: the admin area then asks for the PIN. */
   lock: Lock | null;
 }
+
+/** Three similar statements, only one of them is true. Played together, not per team. */
+export interface Trio {
+  id: string;
+  topic: string;
+  truth: string;
+  /** Exactly two. */
+  lies: string[];
+  explanation: string;
+}
+
+export interface TruthRound {
+  trioId: string;
+  /** Lies that were taken for the truth, as index into `lies`. */
+  wrong: number[];
+  done: boolean;
+}
+
+export interface TruthRun { seed: number; index: number; rounds: TruthRound[]; }
+
+/** The joint game on this device: a running round and the best result so far. */
+export interface TruthState { run: TruthRun | null; best: number; }
 
 export type Outcome = 'solved' | 'missed';
 

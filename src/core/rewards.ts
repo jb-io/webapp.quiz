@@ -1,5 +1,6 @@
 /** Everything that lasts beyond one game: XP, levels, wins and badges. */
-import { TEAMS, scoresOf, winnerOf } from './game.ts';
+import { scoresOf, teamsIn, winnerOf } from './game.ts';
+import { OLD_TEAM, TEAMS } from './model.ts';
 import type { Game, Progress, Question, TeamId, TeamProgress, Turn } from './types.ts';
 
 interface BadgeContext {
@@ -46,6 +47,14 @@ export const BADGES: Badge[] = [
     earned: ({ turns, typeOf }) => turns.some((t) => t.outcome === 'solved' && typeOf(t) === 'puzzle'),
   },
   {
+    id: 'eagle', icon: '🦅', name: 'Adlerauge', description: 'Ein Fehlerbild sofort gelöst',
+    earned: ({ turns, typeOf }) => turns.some((t) => clean(t) && typeOf(t) === 'spot'),
+  },
+  {
+    id: 'estimate', icon: '⚖️', name: 'Gutes Gespür', description: '3 Schätzfragen sofort gelöst',
+    earned: ({ turns, typeOf }) => turns.filter((t) => clean(t) && typeOf(t) === 'estimate').length >= 3,
+  },
+  {
     id: 'gold', icon: '🏅', name: 'Goldgräber', description: 'Alle Goldfragen sofort gelöst',
     earned: ({ turns }) => turns.some((t) => t.gold) && turns.every((t) => !t.gold || clean(t)),
   },
@@ -73,14 +82,14 @@ function longestStreak(turns: Turn[]): number {
   return best;
 }
 
-/** Measured after complete rounds only: mid-round the starter is always ahead. */
+/** Distance to the leading team, after complete rounds only: mid-round the starter is always ahead. */
 function biggestDeficit(game: Game, team: TeamId): number {
   let deficit = 0;
-  let balance = 0;
-  game.turns.forEach((turn, i) => {
-    balance += turn.team === team ? -turn.points : turn.points;
-    if (i % 2 === 1) deficit = Math.max(deficit, balance);
-  });
+  const { length } = teamsIn(game);
+  for (let end = length; end <= game.turns.length; end += length) {
+    const scores = scoresOf({ ...game, turns: game.turns.slice(0, end) });
+    deficit = Math.max(deficit, Math.max(...Object.values(scores)) - scores[team]);
+  }
   return deficit;
 }
 
@@ -117,7 +126,7 @@ export function levelOf(xp: number): Level {
 
 export function emptyProgress(): Progress {
   const none = (): TeamProgress => ({ xp: 0, games: 0, wins: 0, badges: {} });
-  return { boys: none(), girls: none() };
+  return { orange: none(), teal: none(), purple: none() };
 }
 
 /** Books a finished game. */
@@ -125,7 +134,7 @@ export function bookGame(progress: Progress, game: Game, questions: Question[]):
   const next = structuredClone(progress);
   const scores = scoresOf(game);
   const winner = winnerOf(game);
-  for (const team of TEAMS) {
+  for (const team of teamsIn(game)) {
     next[team].xp += scores[team];
     next[team].games += 1;
     if (winner === team) next[team].wins += 1;
@@ -141,7 +150,8 @@ export function normalizeProgress(input: unknown): Progress {
   if (typeof input !== 'object' || input === null) return progress;
   const count = (value: unknown) => (typeof value === 'number' && value > 0 ? Math.floor(value) : 0);
   for (const team of TEAMS) {
-    const raw = (input as Record<string, unknown>)[team];
+    const stored = input as Record<string, unknown>;
+    const raw = stored[team] ?? stored[OLD_TEAM[team] ?? ''];
     if (typeof raw !== 'object' || raw === null) continue;
     const { xp, games, wins, badges } = raw as Record<string, unknown>;
     progress[team] = { xp: count(xp), games: count(games), wins: count(wins), badges: {} };

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 
-import { TEAMS, failsOf, isFinished, nextTurn, scoresOf, streakBefore } from '../../core/game.ts';
+import { failsOf, isFinished, nextTurn, scoresOf, streakBefore, teamsIn } from '../../core/game.ts';
 import FullscreenButton from '../components/FullscreenButton.tsx';
 import { IconClose, IconMute, IconSpeaker } from '../components/Icons.tsx';
 import { stopSpeaking } from '../components/speech.ts';
@@ -36,13 +36,13 @@ export default function GamePage() {
 
   return (
     <main className="game" data-team={turn.team}>
-      <header className="scoreboard">
+      <header className="scoreboard" style={{ '--teams': teamsIn(game).length } as React.CSSProperties}>
         <div className="scoreboard-tools">
           <button type="button" className="round-button" onClick={() => navigate('/')} aria-label="Pause" title="Pause: Das Spiel lässt sich später fortsetzen">
             <IconClose />
           </button>
         </div>
-        {TEAMS.map((team) => {
+        {teamsIn(game).map((team) => {
           const mine = game.turns.map((t, i) => ({ ...t, i })).filter((t) => t.team === team);
           const fails = failsOf(game, team);
           const streak = streakBefore(game, team, game.index + (turn.outcome ? 1 : 0));

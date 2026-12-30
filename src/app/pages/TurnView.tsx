@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { boardOf, isBoardQuestion, isBoardComplete } from '../../core/board.ts';
-import { checkAnswer, emptyAnswer, isAnswered, solutionOf } from '../../core/check.ts';
-import { finishTurn, hasJoker, pointsNow, recordFail, secondsFor, streakBefore, useJoker as playJoker } from '../../core/game.ts';
-import { helpFor } from '../../core/help.ts';
+import { answerAfterMiss, checkAnswer, confirmsItself, emptyAnswer, isAnswered, solutionOf } from '../../core/check.ts';
+import { finishTurn, hasJoker, pointsNow, recordFail, secondsFor, streakBefore, teamsIn, useJoker as playJoker } from '../../core/game.ts';
+import { helpFor, withHelp } from '../../core/help.ts';
 import { TYPE_LABELS } from '../../core/labels.ts';
 import { createRng } from '../../core/random.ts';
 import type { Answer, Game, Question } from '../../core/types.ts';
@@ -36,6 +36,7 @@ export default function TurnView({ game, question, onChange, onNext }: Props) {
 function Announcement({ game, question, onChange, onStart }: Omit<Props, 'onNext'> & { onStart: () => void }) {
   const { doc } = useStore();
   const turn = game.turns[game.index];
+  const teams = teamsIn(game).length;
   const streak = streakBefore(game, turn.team);
   const canDouble = !turn.gold && !turn.doubled && hasJoker(game, turn.team, 'doubled');
 
@@ -46,7 +47,7 @@ function Announcement({ game, question, onChange, onStart }: Omit<Props, 'onNext
 
   return (
     <section className={`announcement ${turn.gold ? 'is-gold' : ''}`}>
-      <p className="round">Runde {Math.floor(game.index / 2) + 1} von {game.turns.length / 2}</p>
+      <p className="round">Runde {Math.floor(game.index / teams) + 1} von {game.turns.length / teams}</p>
       <h1>{doc.teams[turn.team]}</h1>
       <p className="your-turn">ihr seid dran!</p>
       <p className="preview-line">{TYPE_LABELS[question.type]}{question.subject && ` · ${question.subject}`}</p>
@@ -69,7 +70,7 @@ function Play({ game, question, onChange, onNext, teamName }: Props & { teamName
   const help = useMemo(() => (turn.helped ? helpFor(question, createRng(seed)) : null), [turn.helped, question, seed]);
   const helpPossible = useMemo(() => helpFor(question, createRng(seed)) !== null, [question, seed]);
 
-  const [answer, setAnswer] = useState<Answer>(() => (help?.kind === 'place' ? { kind: 'board', placement: help.placement } : emptyAnswer(question)));
+  const [answer, setAnswer] = useState<Answer>(() => (help ? withHelp(question, emptyAnswer(question), help) : emptyAnswer(question)));
   const [tried, setTried] = useState<number[]>([]);
   const [message, setMessage] = useState('');
   const [timeUp, setTimeUp] = useState(false);
@@ -79,9 +80,9 @@ function Play({ game, question, onChange, onNext, teamName }: Props & { teamName
   const worth = pointsNow(game, question);
   const { sound } = game.settings;
 
-  const finish = (outcome: 'solved' | 'missed') => {
+  const finish = (outcome: 'solved' | 'missed', from = game) => {
     stopSpeaking();
-    onChange(finishTurn(game, question, outcome));
+    onChange(finishTurn(from, question, outcome));
     play(outcome === 'solved' ? 'right' : 'wrong', sound);
   };
 
@@ -95,27 +96,21 @@ function Play({ game, question, onChange, onNext, teamName }: Props & { teamName
     onChange(recordFail(game));
     play('wrong', sound);
     setMessage(verdict.hint || 'Das war es noch nicht.');
-    if (question.type === 'choice' && !question.multiple && given.kind === 'choice') {
-      setTried([...tried, ...given.picked]);
-      setAnswer(emptyAnswer(question));
-    }
-    if (question.type === 'math') setAnswer(emptyAnswer(question));
+    if (question.type === 'choice' && !question.multiple && given.kind === 'choice') setTried([...tried, ...given.picked]);
+    setAnswer(answerAfterMiss(question, given));
   };
 
-  const change = (next: Answer) => {
+  const change = (next: Answer, from = game) => {
     setAnswer(next);
-    // The last puzzle piece in the right spot needs no confirmation.
-    if (question.type === 'puzzle' && next.kind === 'board' && checkAnswer(question, next).correct) finish('solved');
+    if (confirmsItself(question) && checkAnswer(question, next).correct) finish('solved', from);
   };
 
   const takeHelp = () => {
-    onChange(playJoker(game, 'helped'));
+    const helped = playJoker(game, 'helped');
+    onChange(helped);
     play('joker', sound);
     const given = helpFor(question, createRng(seed));
-    if (given?.kind === 'place') setAnswer({ kind: 'board', placement: given.placement });
-    if (given?.kind === 'remove' && answer.kind === 'choice') {
-      setAnswer({ kind: 'choice', picked: answer.picked.filter((i) => !given.answers.includes(i)) });
-    }
+    if (given) change(withHelp(question, answer, given), helped);
   };
 
   const seconds = secondsFor(question, game.settings);
@@ -202,7 +197,7 @@ function Play({ game, question, onChange, onNext, teamName }: Props & { teamName
             >
               Auflösen
             </button>
-            {question.type === 'puzzle'
+            {confirmsItself(question)
               ? puzzleFull && <span className="type-note">Da stimmt noch etwas nicht. Tauscht Teile!</span>
               : <button type="button" className="button primary" disabled={!isAnswered(question, answer)} onClick={() => submit()}>Prüfen</button>}
             </div>

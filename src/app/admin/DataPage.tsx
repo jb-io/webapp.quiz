@@ -56,7 +56,7 @@ export default function DataPage() {
         <div className="row">
           <button
             type="button" className="btn danger"
-            onClick={() => { if (confirm('Level, Siege und Abzeichen beider Teams löschen?')) { resetProgress(); report('Spielstände gelöscht.'); } }}
+            onClick={() => { if (confirm('Level, Siege und Abzeichen aller Teams und den Rekord bei „Zwei Lügen, eine Wahrheit“ löschen?')) { resetProgress(); report('Spielstände gelöscht.'); } }}
           >
             <IconTrash /> Level und Abzeichen
           </button>

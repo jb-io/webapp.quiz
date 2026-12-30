@@ -11,6 +11,8 @@ import type {
 } from '../../core/types.ts';
 import { IconBackspace, IconCheck, IconClose } from '../components/Icons.tsx';
 import BoardInput from './BoardInput.tsx';
+import SpotInput from './SpotInput.tsx';
+import WordsearchInput from './WordsearchInput.tsx';
 
 interface Props {
   question: Question;
@@ -45,6 +47,12 @@ export default function QuestionInput({
   }
   if (question.type === 'estimate' && answer.kind === 'number') {
     return <Estimate question={question} value={answer.value} disabled={disabled} mark={mark} onChange={(value) => onChange({ kind: 'number', value })} />;
+  }
+  if (question.type === 'spot' && answer.kind === 'marks') {
+    return <SpotInput question={question} marks={answer.marks} disabled={disabled} mark={mark} onChange={(marks) => onChange({ kind: 'marks', marks })} />;
+  }
+  if (question.type === 'wordsearch' && answer.kind === 'found') {
+    return <WordsearchInput question={question} found={answer.words} seed={seed} disabled={disabled} onChange={(words) => onChange({ kind: 'found', words })} />;
   }
   if (isBoardQuestion(question) && answer.kind === 'board') {
     return (

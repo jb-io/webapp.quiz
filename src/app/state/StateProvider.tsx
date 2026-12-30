@@ -1,6 +1,6 @@
 /**
- * The only place where state lives: the quiz document, the running game and
- * what the teams have collected. They are three separate stores — the document
+ * The only place where state lives: the quiz document, the running game, what
+ * the teams have collected and the joint game. They are separate stores — the document
  * travels in the export, game and progress stay on the device (A6).
  */
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
@@ -10,8 +10,9 @@ import { createGame, resumeGame } from '../../core/game.ts';
 import { emptyDoc } from '../../core/model.ts';
 import { randomSeed } from '../../core/random.ts';
 import { bookGame, emptyProgress } from '../../core/rewards.ts';
-import { loadDoc, loadGame, loadProgress, saveDoc, saveGame, saveProgress } from '../../core/storage.ts';
-import type { Game, Progress, QuizDoc } from '../../core/types.ts';
+import { loadDoc, loadGame, loadProgress, loadTruth, saveDoc, saveGame, saveProgress, saveTruth } from '../../core/storage.ts';
+import { createRun, isRunOver, resumeRun, runPoints } from '../../core/truth.ts';
+import type { Game, Progress, QuizDoc, TruthRun, TruthState } from '../../core/types.ts';
 
 export interface Store {
   doc: QuizDoc;
@@ -29,6 +30,9 @@ export interface Store {
   finishGame: (game: Game) => void;
   closeGame: () => void;
   resetProgress: () => void;
+  truth: TruthState;
+  startTruth: () => void;
+  setTruthRun: (run: TruthRun) => void;
 }
 
 const StateContext = createContext<Store | null>(null);
@@ -39,6 +43,7 @@ export function StateProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState(loadProgress);
   const [previousProgress, setPrevious] = useState(progress);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [truth, setTruth] = useState(() => loadTruth(doc));
   const latest = useRef(doc);
 
   const replace = useCallback((next: QuizDoc) => {
@@ -47,6 +52,7 @@ export function StateProvider({ children }: { children: ReactNode }) {
     setSaveFailed(!saveDoc(next));
     // A running game may refer to questions that no longer exist or changed.
     setGameState((running) => (running ? resumeGame(running, next.questions) : null));
+    setTruth((state) => ({ ...state, run: resumeRun(state.run, next.trios) }));
   }, []);
 
   const update = useCallback((mutate: (draft: QuizDoc) => void) => {
@@ -79,16 +85,29 @@ export function StateProvider({ children }: { children: ReactNode }) {
     saveGame(null);
   }, []);
 
+  /** The finished run stays visible until the next one; only its result is stored. */
+  const setTruthRun = useCallback((run: TruthRun) => {
+    const best = isRunOver(run) ? Math.max(truth.best, runPoints(run)) : truth.best;
+    setTruth({ run, best });
+    saveTruth({ run, best });
+  }, [truth.best]);
+
+  const startTruth = useCallback(() => {
+    setTruthRun(createRun(latest.current.trios, randomSeed()));
+  }, [setTruthRun]);
+
   const resetProgress = useCallback(() => {
     setProgress(emptyProgress());
     saveProgress(emptyProgress());
+    setTruth({ run: null, best: 0 });
+    saveTruth({ run: null, best: 0 });
   }, []);
 
   const value = useMemo<Store>(() => ({
     doc, game, progress, previousProgress, saveFailed,
-    update, replace, startGame, setGame, finishGame, closeGame, resetProgress,
+    update, replace, startGame, setGame, finishGame, closeGame, resetProgress, truth, startTruth, setTruthRun,
   }), [doc, game, progress, previousProgress, saveFailed,
-    update, replace, startGame, setGame, finishGame, closeGame, resetProgress]);
+    update, replace, startGame, setGame, finishGame, closeGame, resetProgress, truth, startTruth, setTruthRun]);
 
   return <StateContext.Provider value={value}>{children}</StateContext.Provider>;
 }

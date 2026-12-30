@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { TEAMS, playableFor } from '../../core/game.ts';
+import { playableFor } from '../../core/game.ts';
 import { QUESTION_TYPES, TYPE_HINTS, TYPE_LABELS } from '../../core/labels.ts';
-import { duplicateQuestion } from '../../core/model.ts';
+import { TEAMS, duplicateQuestion } from '../../core/model.ts';
 import type { Question, QuestionType, TeamId } from '../../core/types.ts';
 import { problemsOf } from '../../core/validate.ts';
 import { IconCopy, IconEdit, IconPlus, IconTrash } from '../components/Icons.tsx';
@@ -53,7 +53,7 @@ export default function QuestionsPage() {
       {adding && (
         <div className="type-grid">
           {QUESTION_TYPES.map((t) => (
-            <button key={t} type="button" onClick={() => navigate(`/verwaltung/frage/neu?typ=${t}&team=${team || 'girls'}`)}>
+            <button key={t} type="button" onClick={() => navigate(`/verwaltung/frage/neu?typ=${t}&team=${team || TEAMS[0]}`)}>
               <strong>{TYPE_LABELS[t]}</strong>
               <span>{TYPE_HINTS[t]}</span>
             </button>
@@ -63,7 +63,7 @@ export default function QuestionsPage() {
 
       <div className="filters">
         <select aria-label="Team" value={team} onChange={(e) => setTeam(e.target.value as TeamId | '')}>
-          <option value="">Beide Teams</option>
+          <option value="">Alle Teams</option>
           {TEAMS.map((t) => <option key={t} value={t}>{doc.teams[t]}</option>)}
         </select>
         <select aria-label="Fragetyp" value={type} onChange={(e) => setType(e.target.value as QuestionType | '')}>

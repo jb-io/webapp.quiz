@@ -9,6 +9,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { SCENE_HEIGHT, SCENE_WIDTH, spotsOf } from '../src/core/scenes.ts';
+import { lineOf } from '../src/core/wordsearch.ts';
+
 const BROWSERS = ['google-chrome', 'chromium', 'chromium-browser', 'google-chrome-stable'];
 
 export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -132,6 +135,16 @@ export class Chrome {
     await sleep(20);
   }
 
+  /** Taps inside an element; `x` and `y` are shares of its size. */
+  async tapIn(expression, x, y) {
+    await this.until(expression);
+    await this.#center(expression);
+    const at = await this.evaluate(`(() => { const r = (${expression}).getBoundingClientRect(); return { x: r.x + r.width * ${x}, y: r.y + r.height * ${y} }; })()`);
+    await this.#pointer('down', at);
+    await this.#pointer('up', at);
+    await sleep(20);
+  }
+
   /** `hold` runs while the item hangs in the air, e.g. for a picture. */
   async drag(fromExpression, toExpression, hold) {
     // Scroll first: measuring afterwards keeps both points valid.
@@ -189,10 +202,26 @@ export async function solve(chrome, question, { hold } = {}) {
     case 'estimate': {
       // Touch the track where the solution is.
       const share = (question.answer - question.min) / (question.max - question.min);
-      const r = await chrome.evaluate(`(() => { const r = document.querySelector('.slider input').getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, w: r.width }; })()`);
-      await chrome.evaluate(`(() => { const d = document.createElement('i'); d.id = 'aim'; d.style.cssText = 'position:fixed;width:2px;height:2px;pointer-events:none;left:${r.x + 24 + (r.w - 48) * share}px;top:${r.y}px'; document.body.append(d); })()`);
-      await chrome.tap('document.querySelector("#aim")');
-      await chrome.evaluate('document.querySelector("#aim").remove()');
+      const width = await chrome.evaluate('document.querySelector(".slider input").getBoundingClientRect().width');
+      await chrome.tapIn('document.querySelector(".slider input")', (24 + (width - 48) * share) / width, 0.5);
+      break;
+    }
+    case 'spot':
+      // Both pictures take marks.
+      for (const [i, spot] of spotsOf(question).entries()) {
+        await chrome.tapIn(`document.querySelectorAll('.spot-picture')[${i % 2}]`, spot.x / SCENE_WIDTH, spot.y / SCENE_HEIGHT);
+      }
+      await hold?.();
+      break;
+    case 'wordsearch': {
+      const letters = await chrome.evaluate('[...document.querySelectorAll(".letters span")].map((s) => s.textContent)');
+      const size = Math.sqrt(letters.length);
+      const cell = ({ x, y }) => `document.querySelectorAll('.letters span')[${y * size + x}]`;
+      for (const [i, { from, to }] of findWords(question.words, letters, size).entries()) {
+        // Alternate between the two ways to mark a word.
+        if (i % 2 === 0) await chrome.drag(cell(from), cell(to), i === 2 ? hold : undefined);
+        else { await chrome.tap(cell(from)); await chrome.tap(cell(to)); }
+      }
       break;
     }
     case 'match': for (const [i, p] of question.pairs.entries()) await toZone(p.right, i); break;
@@ -209,4 +238,18 @@ export async function solve(chrome, question, { hold } = {}) {
       break;
     default: throw new Error(question.type);
   }
+}
+
+function findWords(words, letters, size) {
+  const cells = letters.map((_, i) => ({ x: i % size, y: Math.floor(i / size) }));
+  return words.map((raw) => {
+    const word = raw.toLocaleUpperCase('de');
+    for (const from of cells) {
+      for (const to of cells) {
+        const line = lineOf(from, to);
+        if (line?.length === word.length && line.every((p, i) => letters[p.y * size + p.x] === word[i])) return { from, to };
+      }
+    }
+    throw new Error(`${word} steht nicht im Gitter`);
+  });
 }

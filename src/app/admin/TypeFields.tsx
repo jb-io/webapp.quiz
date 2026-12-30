@@ -2,10 +2,11 @@
 import type { ReactNode } from 'react';
 
 import { PUZZLE_SIZES } from '../../core/model.ts';
+import { SCENES, maxSpots } from '../../core/scenes.ts';
 import type { ChoiceQuestion, Question } from '../../core/types.ts';
 import { IconDown, IconPlus, IconTrash, IconUp } from '../components/Icons.tsx';
 import ImagePicker from '../components/ImagePicker.tsx';
-import { MOTIFS, pictureUrl } from '../questions/motifs.ts';
+import { MOTIFS, pictureUrl, sceneUrl } from '../questions/motifs.ts';
 
 interface Props { question: Question; patch: (change: Partial<Question>) => void; }
 
@@ -88,6 +89,37 @@ export default function TypeFields({ question, patch }: Props) {
       );
     case 'word':
       return <label>Lösungswort<input value={question.word} maxLength={14} onChange={(e) => patch({ word: e.target.value })} /></label>;
+    case 'wordsearch':
+      return (
+        <>
+          <TextRows title="Versteckte Wörter (3 bis 12 Buchstaben)" items={question.words} onChange={(words) => patch({ words })} />
+          <fieldset>
+            <legend>Schwierigkeit</legend>
+            <label className="inline"><input type="radio" checked={!question.hard} onChange={() => patch({ hard: false })} /> Leicht: waagerecht und senkrecht, die Wörter stehen daneben</label>
+            <label className="inline"><input type="radio" checked={question.hard} onChange={() => patch({ hard: true })} /> Schwer: auch schräg und rückwärts, nur Anfangsbuchstaben stehen daneben</label>
+          </fieldset>
+        </>
+      );
+    case 'spot':
+      return (
+        <>
+          <fieldset>
+            <legend>Bild</legend>
+            <div className="motifs wide">
+              {SCENES.map((s) => (
+                <button key={s.id} type="button" aria-pressed={question.scene === s.id} onClick={() => patch({ scene: s.id, count: Math.min(question.count, maxSpots(s.id)) })}>
+                  <img src={sceneUrl(s.id, 0)} alt="" />{s.name}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label>Unterschiede
+            <select value={question.count} onChange={(e) => patch({ count: Number(e.target.value) })}>
+              {Array.from({ length: maxSpots(question.scene) }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+            </select>
+          </label>
+        </>
+      );
     case 'puzzle':
       return (
         <>

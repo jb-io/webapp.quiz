@@ -7,6 +7,7 @@
  */
 import { mkdirSync } from 'node:fs';
 
+import { confirmsItself } from '../src/core/check.ts';
 import { demoDoc } from '../test/fixture.ts';
 import { Chrome, sleep, solve } from './chrome.mjs';
 
@@ -39,7 +40,11 @@ const play = async (type) => {
 
 try {
   await chrome.view(1180, 820, { touch: true });
-  await open('/', demo, { boys: { xp: 2300, games: 4, wins: 2, badges: { start: 2, puzzle: 1, streak: 1 } }, girls: { xp: 1900, games: 4, wins: 2, badges: { start: 1, puzzle: 2, grit: 1, gold: 1 } } });
+  await open('/', demo, {
+    orange: { xp: 1900, games: 4, wins: 2, badges: { start: 1, puzzle: 2, grit: 1, gold: 1 } },
+    teal: { xp: 2300, games: 4, wins: 1, badges: { start: 2, puzzle: 1, streak: 1 } },
+    purple: { xp: 2700, games: 4, wins: 1, badges: { start: 1, eagle: 1, streak: 2 } },
+  });
   await shot('01-start');
   await solve(chrome, await play('match'), { hold: () => shot('02-zuordnen') });
   await solve(chrome, await play('puzzle'), { hold: () => shot('03-puzzle') });
@@ -54,17 +59,28 @@ try {
     if (i === 3) await chrome.tap(button('Auflösen'));
     else {
       await solve(chrome, question);
-      if (question.type !== 'puzzle') await chrome.tap(button('Prüfen'));
+      if (!confirmsItself(question)) await chrome.tap(button('Prüfen'));
     }
     await chrome.tap(button(i === turns.length - 1 ? 'Zum Ergebnis' : 'Weiter'));
   }
   await chrome.until('document.querySelector(".podium")');
   await shot('05-ergebnis');
 
+  await solve(chrome, await play('spot'), { hold: () => shot('08-fehlerbild') });
+  await solve(chrome, await play('wordsearch'), { hold: () => shot('09-suchsel') });
+  await open('/', demo);
+  await chrome.tap(button('Zwei Lügen'));
+  const { run } = await chrome.evaluate('JSON.parse(localStorage.getItem("teamquiz-truth"))');
+  const trio = demo.trios.find((t) => t.id === run.rounds[0].trioId);
+  await chrome.tap(`[...document.querySelectorAll('.option')].find((o) => o.children[1].textContent === ${JSON.stringify(trio.lies[0])})`);
+  await chrome.tap(button('Das ist wahr!'));
+  await chrome.until('document.querySelector(".option.lie")');
+  await shot('10-wahrheit');
+
   await chrome.view(1280, 860);
   await open('/verwaltung', demo);
   await shot('06-verwaltung');
-  await open('/verwaltung/frage/demo-girls-0-6', demo);
+  await open('/verwaltung/frage/demo-orange-0-6', demo);
   await shot('07-editor');
 } finally {
   await chrome.close();

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Team-Quiz",
   "short_name": "Team-Quiz",
-  "description": "Quiz für zwei Teams, auch ohne Internet",
+  "description": "Quiz für zwei oder drei Teams, auch ohne Internet",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

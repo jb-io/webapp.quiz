@@ -3,9 +3,8 @@ import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { checkAnswer, emptyAnswer, isAnswered } from '../../core/check.ts';
-import { TEAMS } from '../../core/game.ts';
 import { QUESTION_TYPES, TYPE_LABELS } from '../../core/labels.ts';
-import { TEAM_GRADE, createQuestion } from '../../core/model.ts';
+import { TEAMS, TEAM_GRADE, createQuestion } from '../../core/model.ts';
 import type { Question, QuestionType } from '../../core/types.ts';
 import { problemsOf } from '../../core/validate.ts';
 import ImagePicker from '../components/ImagePicker.tsx';
@@ -20,7 +19,7 @@ export default function EditorPage() {
   const [original] = useState<Question | null>(() => {
     if (id !== 'neu') return doc.questions.find((q) => q.id === id) ?? null;
     const type = params.get('typ') as QuestionType;
-    return createQuestion(QUESTION_TYPES.includes(type) ? type : 'choice', params.get('team') === 'boys' ? 'boys' : 'girls');
+    return createQuestion(QUESTION_TYPES.includes(type) ? type : 'choice', TEAMS.find((t) => t === params.get('team')));
   });
   if (!original) return <Navigate to="/verwaltung" replace />;
   return <Editor original={original} isNew={id === 'neu'} />;

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 
-const COLORS = ['#ffd23f', '#1f5fe0', '#d42a78', '#ffffff', '#35c46a'];
+const COLORS = ['#ffd23f', '#ff8a3d', '#22b5bd', '#ffffff', '#a07bf0'];
 
 /** Pure CSS animation; switched off by `prefers-reduced-motion` in styles.css. */
 export default function Confetti({ count = 40 }: { count?: number }) {

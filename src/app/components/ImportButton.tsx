@@ -5,7 +5,7 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 
-import { mergeQuestions } from '../../core/model.ts';
+import { mergeDoc } from '../../core/model.ts';
 import { importJson } from '../../core/storage.ts';
 import type { QuizDoc } from '../../core/types.ts';
 import { useStore } from '../state/StateProvider.tsx';
@@ -13,17 +13,27 @@ import { IconUpload } from './Icons.tsx';
 
 interface Props { label: string; className: string; onDone?: (message: string) => void; }
 
+const isEmpty = (doc: QuizDoc) => doc.questions.length + doc.trios.length === 0;
+
+/** "40 Fragen und 10 Wahrheitsrunden" */
+function contentOf({ questions, trios }: QuizDoc): string {
+  return [
+    questions.length > 0 && (questions.length === 1 ? 'Eine Frage' : `${questions.length} Fragen`),
+    trios.length > 0 && (trios.length === 1 ? 'eine Wahrheitsrunde' : `${trios.length} Wahrheitsrunden`),
+  ].filter(Boolean).join(' und ');
+}
+
 export default function ImportButton({ label, className, onDone }: Props) {
   const { doc, replace } = useStore();
   const [error, setError] = useState('');
   const [pending, setPending] = useState<QuizDoc | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
-  const apply = (next: QuizDoc, count: number) => {
+  const apply = (next: QuizDoc, read: QuizDoc) => {
     replace(next);
     setPending(null);
     dialog.current?.close();
-    onDone?.(count === 1 ? 'Eine Frage eingelesen.' : `${count} Fragen eingelesen.`);
+    onDone?.(`${contentOf(read)} eingelesen.`);
   };
 
   const take = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -33,8 +43,8 @@ export default function ImportButton({ label, className, onDone }: Props) {
     setError('');
     try {
       const next = importJson(await file.text());
-      if (next.questions.length === 0) throw new Error('Die Datei enthält keine Fragen.');
-      if (doc.questions.length === 0) apply(next, next.questions.length);
+      if (isEmpty(next)) throw new Error('Die Datei enthält keine Fragen.');
+      if (isEmpty(doc)) apply(next, next);
       else {
         setPending(next);
         dialog.current?.showModal();
@@ -55,12 +65,12 @@ export default function ImportButton({ label, className, onDone }: Props) {
       <dialog ref={dialog} className="choice-dialog" onClose={() => setPending(null)}>
         {pending && (
           <>
-            <h2>{pending.questions.length} Fragen einlesen</h2>
-            <p>Im Quiz sind schon {doc.questions.length} Fragen. Beim Hinzufügen bleiben sie erhalten, beim Ersetzen werden sie gelöscht.</p>
+            <h2>{contentOf(pending)} einlesen</h2>
+            <p>Schon vorhanden: {contentOf(doc)}. Beim Hinzufügen bleibt das erhalten, beim Ersetzen wird es gelöscht.</p>
             <div className="row end">
               <button type="button" className="btn" onClick={() => dialog.current?.close()}>Abbrechen</button>
-              <button type="button" className="btn danger" onClick={() => apply(pending, pending.questions.length)}>Ersetzen</button>
-              <button type="button" className="btn strong" onClick={() => apply(mergeQuestions(doc, pending.questions), pending.questions.length)}>Hinzufügen</button>
+              <button type="button" className="btn danger" onClick={() => apply(pending, pending)}>Ersetzen</button>
+              <button type="button" className="btn strong" onClick={() => apply(mergeDoc(doc, pending), pending)}>Hinzufügen</button>
             </div>
           </>
         )}

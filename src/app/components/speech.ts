@@ -5,9 +5,14 @@ import type { Question } from '../../core/types.ts';
 export const canSpeak = typeof speechSynthesis !== 'undefined';
 
 export function speak(question: Question): void {
+  say(partsOf(question));
+}
+
+export function say(parts: string[]): void {
   if (!canSpeak) return;
   speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(textOf(question));
+  const text = parts.join('. ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '');
+  const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'de-DE';
   utterance.rate = 0.9;
   const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('de'));
@@ -21,7 +26,7 @@ export function stopSpeaking(): void {
   if (canSpeak) speechSynthesis.cancel();
 }
 
-function textOf(question: Question): string {
+function partsOf(question: Question): string[] {
   const parts = [question.prompt];
   if (question.type === 'choice') parts.push(...question.answers.map((a) => a.text));
   if (question.type === 'math' && question.term) {
@@ -31,5 +36,6 @@ function textOf(question: Question): string {
   if (isBoardQuestion(question) && (question.type === 'sort' || question.type === 'match')) {
     parts.push(...boardOf(question).zones.map((z) => z.label));
   }
-  return parts.join('. ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '');
+  if (question.type === 'wordsearch' && !question.hard) parts.push(...question.words);
+  return parts;
 }
